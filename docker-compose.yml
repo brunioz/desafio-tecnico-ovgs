@@ -1,0 +1,49 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ovgs-postgres
+    environment:
+      POSTGRES_DB: ovgs
+      POSTGRES_USER: ovgs
+      POSTGRES_PASSWORD: ovgs
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: ./backend
+    container_name: ovgs-backend
+    depends_on:
+      - postgres
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://ovgs:ovgs@postgres:5432/ovgs?schema=public
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "3000:3000"
+    command: sh -c "npm install && npx prisma db push && npx prisma db seed && npm run start:dev"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: ovgs-frontend
+    depends_on:
+      - backend
+    environment:
+      VITE_API_URL: http://localhost:3000/api/v1
+    ports:
+      - "5173:5173"
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  postgres_data:

@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SalesOrderStatus {
+  CRIADA
+  PLANEJADA
+  AGENDADA
+  EM_TRANSPORTE
+  ENTREGUE
+}
+
+model Client {
+  id                       String                @id @default(uuid())
+  code                     String                @unique
+  name                     String
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+  authorizedTransportTypes ClientTransportType[]
+  salesOrders              SalesOrder[]
+}
+
+model TransportType {
+  id            String                @id @default(uuid())
+  name          String                @unique
+  description   String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  authorizedFor ClientTransportType[]
+  salesOrders   SalesOrder[]
+}
+
+model ClientTransportType {
+  clientId        String
+  transportTypeId String
+  client          Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  transportType   TransportType @relation(fields: [transportTypeId], references: [id], onDelete: Cascade)
+
+  @@id([clientId, transportTypeId])
+}
+
+model Item {
+  id          String           @id @default(uuid())
+  sku         String           @unique
+  name        String
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  salesOrders SalesOrderItem[]
+}
+
+model SalesOrder {
+  id              String           @id @default(uuid())
+  code            String           @unique
+  clientId        String
+  transportTypeId String
+  status          SalesOrderStatus @default(CRIADA)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  client          Client           @relation(fields: [clientId], references: [id])
+  transportType   TransportType    @relation(fields: [transportTypeId], references: [id])
+  items           SalesOrderItem[]
+  schedule        DeliverySchedule?
+}
+
+model SalesOrderItem {
+  salesOrderId String
+  itemId       String
+  quantity     Int        @default(1)
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  item         Item       @relation(fields: [itemId], references: [id])
+
+  @@id([salesOrderId, itemId])
+}
+
+model DeliverySchedule {
+  id           String     @id @default(uuid())
+  salesOrderId String     @unique
+  deliveryDate DateTime
+  windowStart  String
+  windowEnd    String
+  confirmedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+}
+
+model AuditEvent {
+  id          String   @id @default(uuid())
+  entityType  String
+  entityId    String
+  action      String
+  actorId     String?
+  actorName   String
+  beforeState Json?
+  afterState  Json?
+  createdAt   DateTime @default(now())
+}
